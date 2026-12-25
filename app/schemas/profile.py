@@ -1,8 +1,6 @@
 import uuid
 from datetime import datetime
 
-from pydantic import ConfigDict
-
 from app.schemas.common import HealthInput, HealthOutput, Name, Phone, StoragePath
 
 
@@ -20,8 +18,6 @@ class ProfileOut(HealthOutput):
 
 class ProfileUpdate(HealthInput):
     """Send only the fields you want to change."""
-
-    model_config = ConfigDict(extra="forbid")
 
     # These can be set to null, which clears them.
     phone: Phone | None = None

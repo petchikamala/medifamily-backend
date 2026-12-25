@@ -40,12 +40,31 @@ def test_signup_creates_a_profile(client, make_headers, user_id):
     assert body["tour_completed"] is False
 
 
-def test_missing_profile_is_created_on_first_request(client, make_headers, user_id):
+@pytest.mark.parametrize(
+    ("details", "name", "photo"),
+    [
+        ({"full_name": " Asha K "}, "Asha K", None),
+        (
+            {"name": "Asha G", "picture": "https://example.com/a.jpg"},
+            "Asha G",
+            "https://example.com/a.jpg",
+        ),
+        ({}, "asha", None),
+    ],
+    ids=["email signup", "Google login", "no name"],
+)
+def test_missing_profile_is_filled_in_from_the_login(
+    client, make_headers, user_id, details, name, photo
+):
+    """Users who signed up before the database trigger existed have no profile."""
     with get_engine().begin() as conn:
         conn.execute(text("delete from profiles where id = :id"), {"id": user_id})
-    response = client.get(URL, headers=make_headers(user_id))
+    response = client.get(URL, headers=make_headers(user_id, user_metadata=details))
     assert response.status_code == 200
-    assert response.json()["email"] == "asha@example.com"
+    body = response.json()
+    assert body["email"] == "asha@example.com"
+    assert body["full_name"] == name
+    assert body["photo_path"] == photo
 
 
 def test_update_changes_only_the_sent_fields(client, make_headers, user_id):
@@ -91,3 +110,15 @@ def test_photo_must_be_in_your_own_folder(client, headers, user_id, other_user_i
     assert client.patch(URL, headers=headers, json={"photo_path": path}).status_code == 200
     path = f"{other_user_id}/me.jpg"
     assert client.patch(URL, headers=headers, json={"photo_path": path}).status_code == 422
+
+
+@pytest.mark.parametrize(
+    "body",
+    [r'{"full_name": "a\u0000b"}', r'{"phone": "\ud800"}', '{"age": NaN}', '{"phone": ', "[]"],
+    ids=["null character", "broken character", "not a number", "cut-off JSON", "not an object"],
+)
+def test_malformed_input_gets_a_clear_error(client, headers, body):
+    headers = {**headers, "Content-Type": "application/json"}
+    response = client.patch(URL, headers=headers, content=body)
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["msg"]

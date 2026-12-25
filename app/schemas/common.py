@@ -1,9 +1,9 @@
 """Field types that more than one schema uses. The limits match the database's own rules."""
 
 from decimal import Decimal
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 BloodGroup = Literal["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"]
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
@@ -12,7 +12,22 @@ StoragePath = Annotated[str, Field(min_length=1, max_length=500)]
 Notes = Annotated[str, Field(max_length=2000)]
 
 
-class HealthInput(BaseModel):
+class InputModel(BaseModel):
+    """Every request body inherits from this."""
+
+    # Refuse fields we don't know, so a typo in the app shows up as an error.
+    model_config = ConfigDict(extra="forbid")
+
+    @field_validator("*")
+    @classmethod
+    def reject_null_characters(cls, value: Any) -> Any:
+        # Postgres can't store them in text.
+        if isinstance(value, str) and "\x00" in value:
+            raise ValueError("Text can't contain null characters")
+        return value
+
+
+class HealthInput(InputModel):
     """Health details the app can send. Sending null clears a value."""
 
     age: Annotated[Decimal, Field(gt=0, le=120, decimal_places=1)] | None = None
