@@ -1,0 +1,77 @@
+"""Test setup. Tests use a throwaway local Postgres, never your Supabase database."""
+
+import os
+import time
+import uuid
+from types import SimpleNamespace
+
+TEST_DATABASE_URL = os.environ.get(
+    "TEST_DATABASE_URL", "postgresql://postgres:postgres@localhost:5433/postgres"
+)
+SUPABASE_URL = "https://test-project.supabase.co"
+# Set before importing the app. These win over anything in .env.
+os.environ["DATABASE_URL"] = TEST_DATABASE_URL
+os.environ["SUPABASE_URL"] = SUPABASE_URL
+
+import jwt  # noqa: E402
+import pytest  # noqa: E402
+from alembic import command  # noqa: E402
+from alembic.config import Config  # noqa: E402
+from cryptography.hazmat.primitives.asymmetric import ec  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+from sqlalchemy import text  # noqa: E402
+from sqlalchemy.engine import make_url  # noqa: E402
+
+from app.core import security  # noqa: E402
+from app.db.session import get_engine  # noqa: E402
+from app.main import app  # noqa: E402
+
+SIGNING_KEY = ec.generate_private_key(ec.SECP256R1())
+
+
+@pytest.fixture(scope="session")
+def database():
+    if make_url(TEST_DATABASE_URL).host not in ("localhost", "127.0.0.1"):
+        pytest.exit("TEST_DATABASE_URL must be local, because the tests delete data")
+    with get_engine().begin() as conn:
+        # A small stand-in for the users table that Supabase provides.
+        conn.execute(text("create schema if not exists auth"))
+        conn.execute(text("create table if not exists auth.users (id uuid primary key)"))
+    command.upgrade(Config("alembic.ini"), "head")
+
+
+@pytest.fixture
+def client(monkeypatch):
+    fake_jwks = SimpleNamespace(
+        get_signing_key_from_jwt=lambda token: SimpleNamespace(key=SIGNING_KEY.public_key())
+    )
+    monkeypatch.setattr(security, "get_jwks_client", lambda: fake_jwks)
+    return TestClient(app)
+
+
+@pytest.fixture
+def user_id(database):
+    new_id = uuid.uuid4()
+    with get_engine().begin() as conn:
+        conn.execute(text("insert into auth.users (id) values (:id)"), {"id": new_id})
+    yield new_id
+    with get_engine().begin() as conn:
+        conn.execute(text("delete from auth.users where id = :id"), {"id": new_id})
+
+
+@pytest.fixture
+def make_headers():
+    """Builds a login header like the one the app sends. Pass claims to override them."""
+
+    def build(user_id, key=SIGNING_KEY, **claims):
+        payload = {
+            "sub": str(user_id),
+            "email": "asha@example.com",
+            "aud": "authenticated",
+            "iss": f"{SUPABASE_URL}/auth/v1",
+            "exp": int(time.time()) + 3600,
+            **claims,
+        }
+        return {"Authorization": f"Bearer {jwt.encode(payload, key, algorithm='ES256')}"}
+
+    return build
