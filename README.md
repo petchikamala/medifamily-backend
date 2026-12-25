@@ -50,6 +50,14 @@ Open <http://localhost:8000/health/db>. If it says `"database": "connected"`, Su
 | `GET /api/v1/family-members` | Yes | Lists your family members |
 | `POST /api/v1/family-members` | Yes | Adds a family member |
 | `GET`, `PATCH`, `DELETE /api/v1/family-members/{id}` | Yes | Reads, changes or deletes one |
+| `POST /api/v1/family-members/{id}/invite` | Yes | Makes an invite code for them |
+| `DELETE /api/v1/family-members/{id}/link` | Yes | Disconnects their login from your list |
+| `POST /api/v1/invites/preview` | Yes | Shows who an invite is from and who will see your details |
+| `POST /api/v1/invites/accept` | Yes | Joins that family |
+| `GET /api/v1/families` | Yes | Lists families you joined, with everyone's details |
+| `DELETE /api/v1/families/{family_member_id}` | Yes | Leaves a family |
+| `POST /api/v1/devices` | Yes | Saves this phone for push notifications |
+| `POST /api/v1/devices/remove` | Yes | Removes this phone. Call it before logging out |
 | `GET /api/v1/uploads` | Yes | Lists your files, newest first. Filter with `?family_member_id=` |
 | `POST /api/v1/uploads` | Yes | Saves the details of a file |
 | `GET`, `PATCH`, `DELETE /api/v1/uploads/{id}` | Yes | Reads, changes or deletes one |
@@ -64,6 +72,18 @@ away when the user is deleted.
 2. The app sends that path and the file's details to `POST /api/v1/uploads`.
 
 Deleting an upload here removes only its details. The app deletes the file with `supabase-js`.
+
+### Family members with their own login
+
+1. The user adds a family member and calls `POST /api/v1/family-members/{id}/invite`. The code works
+   once, for 7 days. Asking again replaces it.
+2. The member signs up in the app, and sends the code to `/invites/preview`, then `/invites/accept`.
+3. Everyone who has joined can see the health details and phone numbers of the whole family. They can
+   only change their own, with `PATCH /api/v1/me`. The user who made the family can change anyone's.
+
+After joining, a member's profile is the only copy of their health details. Blanks in it are filled
+from the family list when they join. Members without a login, such as a young child, work as before.
+Uploads and photos aren't shared.
 
 ## How login works
 
@@ -81,10 +101,13 @@ must be ECC (P-256) or RSA. The old shared secret (HS256) isn't supported here.
 | --- | --- |
 | `profiles` | One row per user. A trigger adds it when someone signs up |
 | `family_members` | People the user looks after. The user's own row has the relation `You` |
+| `family_links` | Which login belongs to which family member, once they join |
+| `family_invites` | Invite codes waiting to be used, saved only as a hash |
+| `devices` | Push tokens of the phones each user is logged in on |
 | `uploads` | Details of saved health files. The files go in Supabase Storage |
 
 The API connects as the owner of these tables, so Supabase's row level security rules don't limit
-it. Every query must filter by the logged-in user's id.
+it. Every query must filter by the logged-in user's id, or check `family_links`.
 
 The `medical-uploads` storage bucket and its rules were set up in the Supabase dashboard and
 aren't part of the migrations.

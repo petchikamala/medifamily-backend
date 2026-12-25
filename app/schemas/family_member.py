@@ -32,5 +32,8 @@ class FamilyMemberOut(HealthOutput):
     relation: str
     phone: str | None
     photo_path: str | None
+    # True once they join with their own login. Their health details and phone number then come
+    # from their own profile.
+    has_login: bool = False
     created_at: datetime
     updated_at: datetime
