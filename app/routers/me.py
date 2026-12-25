@@ -6,6 +6,7 @@ from app.core.security import CurrentUser, LoggedInUser
 from app.db.session import DbSession
 from app.models import Profile
 from app.schemas.profile import ProfileOut, ProfileUpdate
+from app.services.storage import check_own_path
 
 router = APIRouter(prefix="/me", tags=["profile"])
 
@@ -29,6 +30,7 @@ def read_me(user: LoggedInUser, db: DbSession) -> Profile:
 
 @router.patch("", response_model=ProfileOut)
 def update_me(changes: ProfileUpdate, user: LoggedInUser, db: DbSession) -> Profile:
+    check_own_path(changes.photo_path, user)
     profile = get_or_create_profile(db, user)
     # exclude_unset keeps only the fields the app actually sent.
     for field, value in changes.model_dump(exclude_unset=True).items():

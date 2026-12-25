@@ -84,3 +84,10 @@ def test_optional_fields_can_be_cleared(client, make_headers, user_id):
 def test_invalid_updates_are_rejected(client, make_headers, user_id, change):
     response = client.patch(URL, headers=make_headers(user_id), json=change)
     assert response.status_code == 422
+
+
+def test_photo_must_be_in_your_own_folder(client, headers, user_id, other_user_id):
+    path = f"{user_id}/me.jpg"
+    assert client.patch(URL, headers=headers, json={"photo_path": path}).status_code == 200
+    path = f"{other_user_id}/me.jpg"
+    assert client.patch(URL, headers=headers, json={"photo_path": path}).status_code == 422

@@ -47,6 +47,23 @@ Open <http://localhost:8000/health/db>. If it says `"database": "connected"`, Su
 | `GET /health/db` | No | Checks the connection to Supabase |
 | `GET /api/v1/me` | Yes | Returns your profile |
 | `PATCH /api/v1/me` | Yes | Changes your profile. Send only the fields you want to change |
+| `GET /api/v1/family-members` | Yes | Lists your family members |
+| `POST /api/v1/family-members` | Yes | Adds a family member |
+| `GET`, `PATCH`, `DELETE /api/v1/family-members/{id}` | Yes | Reads, changes or deletes one |
+| `GET /api/v1/uploads` | Yes | Lists your files, newest first. Filter with `?family_member_id=` |
+| `POST /api/v1/uploads` | Yes | Saves the details of a file |
+| `GET`, `PATCH`, `DELETE /api/v1/uploads/{id}` | Yes | Reads, changes or deletes one |
+
+There is no endpoint to create or delete a profile. Supabase creates it at signup, and it goes
+away when the user is deleted.
+
+### Uploading a file
+
+1. The app uploads the file to the `medical-uploads` bucket with `supabase-js`. The path must start
+   with the user's id, such as `<user id>/blood-test.pdf`.
+2. The app sends that path and the file's details to `POST /api/v1/uploads`.
+
+Deleting an upload here removes only its details. The app deletes the file with `supabase-js`.
 
 ## How login works
 
@@ -60,11 +77,11 @@ must be ECC (P-256) or RSA. The old shared secret (HS256) isn't supported here.
 
 ## Tables
 
-| Table | What it holds | Endpoints yet? |
-| --- | --- | --- |
-| `profiles` | One row per user. A trigger adds it when someone signs up | Yes, `/api/v1/me` |
-| `family_members` | People the user looks after. The user's own row has the relation `You` | No |
-| `uploads` | Details of saved health files. The files go in Supabase Storage | No |
+| Table | What it holds |
+| --- | --- |
+| `profiles` | One row per user. A trigger adds it when someone signs up |
+| `family_members` | People the user looks after. The user's own row has the relation `You` |
+| `uploads` | Details of saved health files. The files go in Supabase Storage |
 
 The API connects as the owner of these tables, so Supabase's row level security rules don't limit
 it. Every query must filter by the logged-in user's id.

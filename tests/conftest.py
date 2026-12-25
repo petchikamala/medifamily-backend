@@ -62,8 +62,7 @@ def client(monkeypatch):
     return TestClient(app)
 
 
-@pytest.fixture
-def user_id(database):
+def add_user():
     new_id = uuid.uuid4()
     with get_engine().begin() as conn:
         conn.execute(
@@ -73,9 +72,26 @@ def user_id(database):
             ),
             {"id": new_id},
         )
-    yield new_id
+    return new_id
+
+
+def delete_user(user_id):
     with get_engine().begin() as conn:
-        conn.execute(text("delete from auth.users where id = :id"), {"id": new_id})
+        conn.execute(text("delete from auth.users where id = :id"), {"id": user_id})
+
+
+@pytest.fixture
+def user_id(database):
+    new_id = add_user()
+    yield new_id
+    delete_user(new_id)
+
+
+@pytest.fixture
+def other_user_id(database):
+    new_id = add_user()
+    yield new_id
+    delete_user(new_id)
 
 
 @pytest.fixture
@@ -94,3 +110,13 @@ def make_headers():
         return {"Authorization": f"Bearer {jwt.encode(payload, key, algorithm='ES256')}"}
 
     return build
+
+
+@pytest.fixture
+def headers(make_headers, user_id):
+    return make_headers(user_id)
+
+
+@pytest.fixture
+def other_headers(make_headers, other_user_id):
+    return make_headers(other_user_id)
