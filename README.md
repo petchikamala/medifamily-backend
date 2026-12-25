@@ -111,6 +111,30 @@ aren't part of the migrations.
    the first migration does. A test fails if you forget.
 4. Apply it: `uv run alembic upgrade head`
 
+## Hosting on AWS Lambda
+
+`app/lambda_handler.py` lets Lambda run the same app. Build the file to upload:
+
+```sh
+./scripts/build_lambda.sh
+```
+
+Then upload `build/medifamily-api.zip` in the Lambda console, under **Code > Upload from > .zip file**.
+Do the same after every code change.
+
+| Lambda setting | Value |
+| --- | --- |
+| Type | Event Function (it has a monthly free tier) |
+| Runtime and architecture | Python 3.13, x86_64 |
+| Handler | `app.lambda_handler.handler` |
+| Memory and timeout | 512 MB, 30 seconds |
+| Function URL | Auth type `NONE`, with CORS left off because FastAPI handles it |
+| Environment variables | `DATABASE_URL`, `SUPABASE_URL` and, for a website, `CORS_ORIGINS` |
+
+On Lambda, use Supabase's **transaction pooler** string (port 6543) for `DATABASE_URL`, with
+`?sslmode=require` at the end. Keep the session pooler (port 5432) in your local `.env`, and run
+migrations from your computer.
+
 ## Tests
 
 The tests use a throwaway Postgres in Docker, never your Supabase database.

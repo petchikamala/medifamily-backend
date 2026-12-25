@@ -19,7 +19,9 @@ def get_engine() -> Engine:
         pool_pre_ping=True,
         pool_size=5,
         max_overflow=5,
-        connect_args={"connect_timeout": 10},
+        # prepare_threshold=None turns off prepared statements, which Supabase's
+        # transaction pooler (used on AWS Lambda) doesn't support.
+        connect_args={"connect_timeout": 10, "prepare_threshold": None},
     )
 
 
