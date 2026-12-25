@@ -2,16 +2,12 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import ConfigDict
-
 from app.schemas.common import HealthInput, HealthOutput, Name, Phone, StoragePath
 
 Relation = Literal["You", "Mother", "Father", "Child", "Spouse", "Sibling", "Other"]
 
 
 class FamilyMemberCreate(HealthInput):
-    model_config = ConfigDict(extra="forbid")
-
     name: Name
     relation: Relation
     phone: Phone | None = None
@@ -20,8 +16,6 @@ class FamilyMemberCreate(HealthInput):
 
 class FamilyMemberUpdate(HealthInput):
     """Send only the fields you want to change."""
-
-    model_config = ConfigDict(extra="forbid")
 
     phone: Phone | None = None
     photo_path: StoragePath | None = None

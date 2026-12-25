@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
-from app.schemas.common import StoragePath
+from app.schemas.common import InputModel, StoragePath
 
 Kind = Literal["Camera", "Photo", "Lab Document", "File"]
 FileName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)]
@@ -14,9 +14,7 @@ MemberId = Annotated[int, Field(ge=1, le=2**63 - 1)]
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 
 
-class UploadCreate(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
+class UploadCreate(InputModel):
     storage_path: StoragePath
     file_name: FileName
     size_bytes: Annotated[int, Field(ge=0, le=MAX_UPLOAD_BYTES)]
@@ -25,10 +23,8 @@ class UploadCreate(BaseModel):
     family_member_id: MemberId | None = None
 
 
-class UploadUpdate(BaseModel):
+class UploadUpdate(InputModel):
     """Send only the fields you want to change. The file itself can't be swapped."""
-
-    model_config = ConfigDict(extra="forbid")
 
     # Null unlinks the file from a family member.
     family_member_id: MemberId | None = None

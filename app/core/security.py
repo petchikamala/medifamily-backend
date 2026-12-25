@@ -7,7 +7,7 @@ only verify it, using Supabase's public keys.
 
 import uuid
 from functools import lru_cache
-from typing import Annotated
+from typing import Annotated, Any
 
 import jwt
 from fastapi import Depends, HTTPException, status
@@ -21,7 +21,22 @@ bearer = HTTPBearer(auto_error=False)
 
 class CurrentUser(BaseModel):
     id: uuid.UUID
-    email: str | None = None
+    email: str = ""
+    name: str = ""
+    photo_url: str | None = None
+
+
+def user_from_claims(claims: dict[str, Any]) -> CurrentUser:
+    """Picks the name and photo the same way as the database's signup trigger."""
+    email = claims.get("email") or ""
+    details = claims.get("user_metadata") or {}
+    name = str(details.get("full_name") or "").strip() or str(details.get("name") or "").strip()
+    return CurrentUser(
+        id=uuid.UUID(claims["sub"]),
+        email=email,
+        name=name or email.split("@")[0],
+        photo_url=details.get("avatar_url") or details.get("picture") or None,
+    )
 
 
 @lru_cache
@@ -53,7 +68,7 @@ def get_current_user(
             issuer=get_settings().jwt_issuer,
             options={"require": ["exp", "sub", "aud", "iss"]},
         )
-        return CurrentUser(id=uuid.UUID(claims["sub"]), email=claims.get("email"))
+        return user_from_claims(claims)
     except jwt.PyJWKClientConnectionError as exc:
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE, "Could not reach Supabase to check the login"
