@@ -12,8 +12,8 @@ from app.schemas.device import DeviceIn, DeviceOut, DeviceRemove
 router = APIRouter(prefix="/devices", tags=["devices"])
 
 
-@router.post("", response_model=DeviceOut)
-def save_device(data: DeviceIn, user: LoggedInUser, db: DbSession) -> Device:
+@router.post("")
+def save_device(data: DeviceIn, user: LoggedInUser, db: DbSession) -> DeviceOut:
     """Call this after each login and app start. Saving the same phone again is fine."""
     values = {"user_id": user.id, "platform": data.platform, "last_seen_at": func.now()}
     query = (
@@ -23,7 +23,8 @@ def save_device(data: DeviceIn, user: LoggedInUser, db: DbSession) -> Device:
         .on_conflict_do_update(index_elements=[Device.expo_push_token], set_=values)
         .returning(Device)
     )
-    device = db.scalars(query).one()
+    # Read it before saving, because a logout at the same moment could remove it right after.
+    device = DeviceOut.model_validate(db.scalars(query).one())
     db.commit()
     return device
 

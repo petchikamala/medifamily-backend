@@ -4,6 +4,7 @@ from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import IntegrityError
 
 from app.core.config import get_settings
 from app.routers import devices, families, family_members, health, me, sos, uploads
@@ -23,6 +24,17 @@ def invalid_request(request: Request, exc: RequestValidationError) -> JSONRespon
     """Says what is wrong, without repeating the value (which may not be valid JSON)."""
     errors = [{key: error[key] for key in ("type", "loc", "msg")} for error in exc.errors()]
     return JSONResponse({"detail": errors}, status.HTTP_422_UNPROCESSABLE_CONTENT)
+
+
+@app.exception_handler(IntegrityError)
+def deleted_account(request: Request, exc: IntegrityError) -> JSONResponse:
+    """A user's login token still works for up to an hour after they are deleted."""
+    constraint = exc.orig.diag.constraint_name or ""
+    if constraint == "profiles_id_fkey" or constraint.endswith("_user_id_fkey"):
+        return JSONResponse(
+            {"detail": "This account no longer exists"}, status.HTTP_401_UNAUTHORIZED
+        )
+    raise exc
 
 
 app.include_router(health.router)
