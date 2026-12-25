@@ -58,6 +58,9 @@ Open <http://localhost:8000/health/db>. If it says `"database": "connected"`, Su
 | `DELETE /api/v1/families/{family_member_id}` | Yes | Leaves a family |
 | `POST /api/v1/devices` | Yes | Saves this phone for push notifications |
 | `POST /api/v1/devices/remove` | Yes | Removes this phone. Call it before logging out |
+| `POST /api/v1/sos` | Yes | Sends an SOS to your family's phones |
+| `GET /api/v1/sos` | Yes | Lists the last 50 alerts you sent or received |
+| `POST /api/v1/sos/{id}/resolve` | Yes | Marks an alert as dealt with, for everyone |
 | `GET /api/v1/uploads` | Yes | Lists your files, newest first. Filter with `?family_member_id=` |
 | `POST /api/v1/uploads` | Yes | Saves the details of a file |
 | `GET`, `PATCH`, `DELETE /api/v1/uploads/{id}` | Yes | Reads, changes or deletes one |
@@ -85,6 +88,22 @@ After joining, a member's profile is the only copy of their health details. Blan
 from the family list when they join. Members without a login, such as a young child, work as before.
 Uploads and photos aren't shared.
 
+### SOS alerts
+
+1. The app calls `POST /api/v1/sos`, with an optional `note`.
+2. The API finds everyone with their own login in the user's family, and in families the user joined.
+3. It sends a notification to each of their phones in `devices`, through
+   [Expo's push service](https://docs.expo.dev/push-notifications/sending-notifications/). There is
+   no key to set up here. Android phones need the Firebase key uploaded to Expo, not to this API.
+4. The answer lists who was alerted. `phones_alerted: 0` means no notification went to that person,
+   so the app should call or text them.
+
+The app should start the phone call without waiting for the answer. The notification shows the
+sender's blood group and conditions, also on a locked phone, like the app's own SOS does.
+
+Expo accepting a notification doesn't prove that it arrived. The API doesn't check Expo's delivery
+receipts, so a wrong Firebase or Apple setup isn't noticed here. Test it with real phones.
+
 ## How login works
 
 1. The app signs the user up or in with Supabase Auth, using `supabase-js`.
@@ -104,6 +123,8 @@ must be ECC (P-256) or RSA. The old shared secret (HS256) isn't supported here.
 | `family_links` | Which login belongs to which family member, once they join |
 | `family_invites` | Invite codes waiting to be used, saved only as a hash |
 | `devices` | Push tokens of the phones each user is logged in on |
+| `sos_alerts` | SOS alerts, with the sender's details as they were at that moment |
+| `sos_recipients` | Who each alert was sent to, and how many of their phones |
 | `uploads` | Details of saved health files. The files go in Supabase Storage |
 
 The API connects as the owner of these tables, so Supabase's row level security rules don't limit
