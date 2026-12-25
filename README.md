@@ -113,14 +113,15 @@ aren't part of the migrations.
 
 ## Hosting on AWS Lambda
 
-`app/lambda_handler.py` lets Lambda run the same app. Build the file to upload:
+`app/lambda_handler.py` lets Lambda run the same app.
 
-```sh
-./scripts/build_lambda.sh
-```
+`.github/workflows/deploy.yml` runs the tests on every pull request. After every push to `main`, it
+also builds the zip, uploads it to Lambda and checks that `/health` answers. GitHub signs in to AWS
+with a short-lived token, so no AWS keys are stored. The files in `deploy/` are the AWS role's
+rules: only the `main` branch of this repo can use it, and only to update this function.
 
-Then upload `build/medifamily-api.zip` in the Lambda console, under **Code > Upload from > .zip file**.
-Do the same after every code change.
+To upload by hand instead, run `./scripts/build_lambda.sh`. Then pick `build/medifamily-api.zip` in
+the Lambda console, under **Code > Upload from > .zip file**.
 
 | Lambda setting | Value |
 | --- | --- |
