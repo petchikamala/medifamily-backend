@@ -1,16 +1,13 @@
 import uuid
-from datetime import datetime
 
-from sqlalchemy import Column, DateTime, ForeignKey, Table, Uuid, func, text
+from sqlalchemy import ForeignKey, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
-
-# Supabase creates and manages this table. It's listed here only so we can link to it.
-Table("users", Base.metadata, Column("id", Uuid, primary_key=True), schema="auth")
+from app.models.mixins import HealthDetails, Timestamps
 
 
-class Profile(Base):
+class Profile(HealthDetails, Timestamps, Base):
     """App details for a user. The login itself lives in Supabase's auth.users table."""
 
     __tablename__ = "profiles"
@@ -19,8 +16,10 @@ class Profile(Base):
     id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("auth.users.id", ondelete="CASCADE"), primary_key=True
     )
-    name: Mapped[str | None]
+    full_name: Mapped[str] = mapped_column(server_default=text("''"))
+    email: Mapped[str] = mapped_column(server_default=text("''"))
     phone: Mapped[str | None]
-    reminders_enabled: Mapped[bool] = mapped_column(server_default=text("false"))
-    has_seen_tour: Mapped[bool] = mapped_column(server_default=text("false"))
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # A path in Supabase Storage, or a full web address after a Google login.
+    photo_path: Mapped[str | None]
+    reminders_enabled: Mapped[bool] = mapped_column(server_default=text("true"))
+    tour_completed: Mapped[bool] = mapped_column(server_default=text("false"))

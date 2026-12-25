@@ -26,6 +26,20 @@ from app.core import security  # noqa: E402
 from app.db.session import get_engine  # noqa: E402
 from app.main import app  # noqa: E402
 
+SUPABASE_STAND_IN = """
+drop schema if exists auth cascade;
+drop schema public cascade;
+create schema public;
+create schema auth;
+create table auth.users (id uuid primary key, email text, raw_user_meta_data jsonb);
+create function auth.uid() returns uuid language sql as 'select null::uuid';
+do $$ begin
+  create role anon;
+  create role authenticated;
+exception when duplicate_object then null;
+end $$;
+"""
+
 SIGNING_KEY = ec.generate_private_key(ec.SECP256R1())
 
 
@@ -34,9 +48,8 @@ def database():
     if make_url(TEST_DATABASE_URL).host not in ("localhost", "127.0.0.1"):
         pytest.exit("TEST_DATABASE_URL must be local, because the tests delete data")
     with get_engine().begin() as conn:
-        # A small stand-in for the users table that Supabase provides.
-        conn.execute(text("create schema if not exists auth"))
-        conn.execute(text("create table if not exists auth.users (id uuid primary key)"))
+        # Start clean, then add small stand-ins for what Supabase provides.
+        conn.execute(text(SUPABASE_STAND_IN))
     command.upgrade(Config("alembic.ini"), "head")
 
 
@@ -53,7 +66,13 @@ def client(monkeypatch):
 def user_id(database):
     new_id = uuid.uuid4()
     with get_engine().begin() as conn:
-        conn.execute(text("insert into auth.users (id) values (:id)"), {"id": new_id})
+        conn.execute(
+            text(
+                "insert into auth.users (id, email, raw_user_meta_data) "
+                """values (:id, 'asha@example.com', '{"full_name": "Asha"}')"""
+            ),
+            {"id": new_id},
+        )
     yield new_id
     with get_engine().begin() as conn:
         conn.execute(text("delete from auth.users where id = :id"), {"id": new_id})
