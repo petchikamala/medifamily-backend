@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.core.config import get_settings
-from app.routers import family_members, health, me, uploads
+from app.routers import devices, families, family_members, health, me, uploads
 
 app = FastAPI(title="MediFamily API", version="0.1.0")
 
@@ -28,4 +28,6 @@ def invalid_request(request: Request, exc: RequestValidationError) -> JSONRespon
 app.include_router(health.router)
 app.include_router(me.router, prefix="/api/v1")
 app.include_router(family_members.router, prefix="/api/v1")
+app.include_router(families.router, prefix="/api/v1")
 app.include_router(uploads.router, prefix="/api/v1")
+app.include_router(devices.router, prefix="/api/v1")
