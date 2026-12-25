@@ -122,3 +122,19 @@ def test_malformed_input_gets_a_clear_error(client, headers, body):
     response = client.patch(URL, headers=headers, content=body)
     assert response.status_code == 422
     assert response.json()["detail"][0]["msg"]
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "body"),
+    [
+        ("GET", "/me", None),
+        ("POST", "/family-members", {"name": "Meena", "relation": "Mother"}),
+        ("POST", "/devices", {"expo_push_token": "ExponentPushToken[gone]", "platform": "ios"}),
+        ("POST", "/sos", {}),
+    ],
+)
+def test_a_deleted_account_is_refused(client, make_headers, database, method, path, body):
+    """The login token of a deleted user still works until it expires."""
+    headers = make_headers(uuid.uuid4())
+    response = client.request(method, f"/api/v1{path}", headers=headers, json=body)
+    assert response.status_code == 401

@@ -78,6 +78,8 @@ def create_invite(db: Session, user: CurrentUser, member_id: int) -> InviteOut:
     member = get_own_member(db, user, member_id)
     if member.relation == "You":
         raise HTTPException(status.HTTP_409_CONFLICT, "You can't invite yourself")
+    # Whoever joins sees the owner's name and details, so the owner needs a profile by now.
+    get_or_create_profile(db, user)
     lock_member(db, member_id)
     if db.get(FamilyLink, member_id):
         raise HTTPException(status.HTTP_409_CONFLICT, "This person has already joined")
@@ -142,6 +144,8 @@ def preview_invite(db: Session, user: CurrentUser, code: str) -> InvitePreview:
 
 def accept_invite(db: Session, user: CurrentUser, code: str) -> FamilyOut:
     profile = get_or_create_profile(db, user)
+    # One person's requests to join wait for each other, so they can't join a family twice.
+    db.refresh(profile, with_for_update=True)
     member = find_invited_member(db, user, code)
     # Fill the blanks in their profile. Anything they entered themselves is kept.
     for field, value in shared_details(member).items():

@@ -181,3 +181,23 @@ def test_someone_with_a_login_cannot_become_you(client, headers, other_headers, 
     accept(client, other_headers, invite(client, headers, aunt))
     response = client.patch(f"{MEMBERS}/{aunt['id']}", headers=headers, json={"relation": "You"})
     assert response.status_code == 409
+
+
+def test_an_owner_without_a_profile_can_invite(client, headers, other_headers, user_id, mother):
+    """Users who signed up before the database trigger existed have no profile."""
+    with get_engine().begin() as conn:
+        conn.execute(text("delete from profiles where id = :id"), {"id": user_id})
+    response = accept(client, other_headers, invite(client, headers, mother))
+    assert response.status_code == 200
+    assert response.json()["owner_name"] == "asha"
+
+
+def test_two_codes_from_one_family_used_at_once(client, headers, other_headers):
+    codes = []
+    for name in ["A", "B", "C", "D"]:
+        data = {"name": name, "relation": "Other"}
+        member = client.post(MEMBERS, headers=headers, json=data).json()
+        codes.append(invite(client, headers, member))
+    with ThreadPoolExecutor() as pool:
+        results = list(pool.map(lambda code: accept(client, other_headers, code), codes))
+    assert sorted(response.status_code for response in results) == [200, 409, 409, 409]
